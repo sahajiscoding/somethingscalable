@@ -464,8 +464,13 @@ export async function generateGradingReportPdf(report: LiveReport): Promise<Uint
   flow.drawText('OFFICIAL EVALUATION AUDIT REPORT', flow.fontBold, 8.5, COLOR_ACCENT);
   flow.y -= 14;
 
-  flow.drawText('Automated Exam Grading & Feedback Report', flow.fontBold, 15, COLOR_TEXT);
+  flow.drawText(report.exam?.title || 'Automated Exam Grading & Feedback Report', flow.fontBold, 15, COLOR_TEXT);
   flow.y -= 16;
+
+  if (report.exam?.student_name) {
+    flow.drawText(`Student: ${report.exam.student_name}`, flow.fontBold, 10, COLOR_TEXT);
+    flow.y -= 14;
+  }
 
   const sub = `Model: ${report.model}   |   Engine: ${report.engine}   |   Checking Mode: ${report.mode.strict ? 'Strict' : 'Standard'}`;
   flow.drawText(sub, flow.fontRegular, 9, COLOR_MUTED);

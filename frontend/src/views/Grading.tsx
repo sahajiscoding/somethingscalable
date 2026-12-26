@@ -42,7 +42,7 @@ const STEPS_TEXT = [
 
 const DOC_META = [
   { key: 'paper', title: 'Upload Question Paper', hint: 'Tap to choose a PDF, DOCX, image or text file' },
-  { key: 'key', title: 'Upload Official Answer Key / Rubric', hint: 'Tap to choose the marking scheme file' },
+  { key: 'key', title: 'Answer Key & Rubric', hint: 'Upload the marking scheme, or type it below' },
   { key: 'sheet', title: 'Upload Student Answer Sheet', hint: 'Tap to choose a scan or photo of the student work' },
 ] as const;
 
@@ -819,6 +819,14 @@ export default function Grading(props: GradingProps) {
   const [compressing, setCompressing] = useState<DocKey | null>(null);
   const [shrinkInfo, setShrinkInfo] = useState<Partial<Record<DocKey, string>>>({});
   const [recheckingQNo, setRecheckingQNo] = useState<string | null>(null);
+  const [examTitle, setExamTitle] = useState('');
+  const [studentName, setStudentName] = useState('');
+  const [typedAnswerKey, setTypedAnswerKey] = useState('');
+  const [additionalInstructions, setAdditionalInstructions] = useState('');
+  const [penaltyCaps, setPenaltyCaps] = useState<Record<string, number>>({
+    handwriting: 1,
+    formatting: 1,
+  });
   const alignedQuestionsRef = useRef<AlignedQuestion[]>([]);
   const missingTimer = useRef<number | null>(null);
 
@@ -830,7 +838,12 @@ export default function Grading(props: GradingProps) {
     setAlert({ msg: `Please upload: ${names} — all three documents are required.`, ok: false });
   }, []);
 
-  const missingDocs = useCallback((): DocKey[] => (['paper', 'key', 'sheet'] as DocKey[]).filter(d => !files[d]), [files]);
+  const missingDocs = useCallback(
+    (): DocKey[] => (['paper', 'key', 'sheet'] as DocKey[]).filter(
+      d => !files[d] && !(d === 'key' && typedAnswerKey.trim()),
+    ),
+    [files, typedAnswerKey],
+  );
 
   const runSimulation = useCallback(async () => {
     if (running) return;
@@ -877,14 +890,19 @@ export default function Grading(props: GradingProps) {
     setLoaderStatus('working');
     setStage({ done: 0, active: 0 });
     try {
+      const effectiveKey = files.key || new File(
+        [typedAnswerKey.trim()],
+        'typed-answer-key.txt',
+        { type: 'text/plain' },
+      );
       const [paperDoc, keyDoc, studentDoc] = await Promise.all(
-        [files.paper!, files.key!, files.sheet!].map(f => compressMediaIfNeeded(f)),
+        [files.paper!, effectiveKey, files.sheet!].map(f => compressMediaIfNeeded(f)),
       );
       const shrunk = [paperDoc, keyDoc, studentDoc].filter(r => r.compressed);
       if (shrunk.length > 0) {
         setFiles({
           paper: paperDoc.file,
-          key: keyDoc.file,
+          key: files.key ? keyDoc.file : null,
           sheet: studentDoc.file,
         });
       }
@@ -906,6 +924,12 @@ export default function Grading(props: GradingProps) {
         penalties,
         marking_mode: markingMode,
         negative_marks_value: negativeMarksValue,
+        penalty_caps: Object.fromEntries(
+          Object.entries(penaltyCaps).filter(([key]) => criteria[key]),
+        ),
+        additional_instructions: additionalInstructions.trim(),
+        exam_title: examTitle.trim(),
+        student_name: studentName.trim(),
         model: modelOverride.trim() || undefined,
         onPageImages: imgs => {
           latestPageImages = imgs;
@@ -928,14 +952,14 @@ export default function Grading(props: GradingProps) {
             modelOverride.trim() || backend.model || DEFAULT_MODEL_ID,
             completedCount < total,
             latestPageImages,
-            studentDoc.file.name,
+            studentName.trim() || studentDoc.file.name,
           ));
           setRunLabel(`Grading (${completedCount}/${total} done)`);
         },
       });
       const s = report.summary;
       setVm({
-        ...vmFromLive(report, latestPageImages, studentDoc.file.name),
+        ...vmFromLive(report, latestPageImages, studentName.trim() || studentDoc.file.name),
         downloadJson: JSON.stringify(report, null, 2),
         downloadMd: markdown,
       });
@@ -961,7 +985,7 @@ export default function Grading(props: GradingProps) {
         ok: false,
       });
     }
-  }, [running, missingDocs, flagMissing, files, strict, criteria, markingMode, negativeMarksValue, modelOverride, backend.model, onRecord, setFiles]);
+  }, [running, missingDocs, flagMissing, files, typedAnswerKey, strict, criteria, markingMode, negativeMarksValue, penaltyCaps, additionalInstructions, examTitle, studentName, modelOverride, backend.model, onRecord, setFiles]);
 
   const runEvaluation = useCallback(() => {
     if (!live) {
@@ -1383,9 +1407,29 @@ export default function Grading(props: GradingProps) {
               Document Upload Bay
             </h2>
             <p className="mt-1 max-w-[52ch] text-[13.5px] text-white/45">
-              Provide the question paper, the official rubric and the student&apos;s answer sheet. All three are
-              required before evaluation.
+              Provide the question paper, answer key or typed rubric, and the student&apos;s handwritten sheet.
+              PDF and common image formats are supported.
             </p>
+          </div>
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-white/60">
+              Exam title <span className="font-normal text-white/35">(optional)</span>
+              <input
+                value={examTitle}
+                onChange={e => setExamTitle(e.target.value.slice(0, 200))}
+                placeholder="e.g. Class 10 Mathematics — Term 1"
+                className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/20 px-3.5 py-2.5 text-[13px] text-white outline-none placeholder:text-white/25 focus:border-mint/60"
+              />
+            </label>
+            <label className="text-xs font-semibold text-white/60">
+              Student name <span className="font-normal text-white/35">(optional)</span>
+              <input
+                value={studentName}
+                onChange={e => setStudentName(e.target.value.slice(0, 200))}
+                placeholder="Student name or roll number"
+                className="mt-1.5 w-full rounded-xl border border-white/10 bg-black/20 px-3.5 py-2.5 text-[13px] text-white outline-none placeholder:text-white/25 focus:border-mint/60"
+              />
+            </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
             {DOC_META.map(d => (
@@ -1403,6 +1447,23 @@ export default function Grading(props: GradingProps) {
                 onCompress={doc => void handleCompress(doc)}
               />
             ))}
+          </div>
+          <div className="mt-4 rounded-xl border border-white/10 bg-black/10 p-3.5">
+            <label htmlFor="typed-answer-key" className="text-xs font-semibold text-white/70">
+              Typed answer key <span className="font-normal text-white/40">(use instead of uploading a rubric)</span>
+            </label>
+            <textarea
+              id="typed-answer-key"
+              value={typedAnswerKey}
+              onChange={e => setTypedAnswerKey(e.target.value.slice(0, 20_000))}
+              disabled={!!files.key}
+              rows={4}
+              placeholder="Q1: Expected answer… (2 marks)\nQ2: Award 1 mark for method and 1 mark for result…"
+              className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-black/25 px-3.5 py-3 text-[13px] leading-relaxed text-white outline-none placeholder:text-white/25 focus:border-mint/60 disabled:cursor-not-allowed disabled:opacity-45"
+            />
+            <p className="mt-1.5 text-[11px] text-white/35">
+              {files.key ? 'Remove the uploaded rubric to use typed answers.' : 'Include question numbers, expected answers and mark weights for best alignment.'}
+            </p>
           </div>
         </section>
 
@@ -1422,7 +1483,7 @@ export default function Grading(props: GradingProps) {
             <div>
               <div className="text-[14.5px] font-bold">Strict Checking Mode</div>
               <div className="mt-0.5 max-w-[34ch] text-xs text-white/45">
-                No partial credit for incomplete answers; rubric must be matched exactly.
+                Enforces exact terminology, SI units, intermediate steps and precision with minimal leeway.
               </div>
             </div>
             <button
@@ -1556,7 +1617,45 @@ export default function Grading(props: GradingProps) {
                 </label>
               ))}
             </div>
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+              {([
+                ['handwriting', 'Handwriting max deduction / Q'],
+                ['formatting', 'Messy framework max deduction / Q'],
+              ] as const).map(([key, label]) => (
+                <label key={key} className={`rounded-xl border p-3 text-[11.5px] transition ${criteria[key] ? 'border-mint/30 bg-mint/5 text-white/70' : 'border-white/10 bg-black/10 text-white/35'}`}>
+                  {label}
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.25"
+                      disabled={!criteria[key]}
+                      value={penaltyCaps[key] ?? 0}
+                      onChange={e => setPenaltyCaps(prev => ({ ...prev, [key]: Math.min(100, Math.max(0, Number(e.target.value) || 0)) }))}
+                      className="w-24 rounded-lg border border-white/15 bg-black/30 px-2.5 py-2 text-sm font-bold text-white outline-none focus:border-mint/60 disabled:opacity-40"
+                    />
+                    <span>marks</span>
+                  </div>
+                </label>
+              ))}
+            </div>
           </fieldset>
+
+          <div className="mt-4 rounded-xl border border-white/10 bg-black/10 p-3.5">
+            <label htmlFor="additional-checking-instructions" className="text-xs font-semibold text-white/70">
+              Additional checking instructions <span className="font-normal text-white/40">(optional)</span>
+            </label>
+            <textarea
+              id="additional-checking-instructions"
+              value={additionalInstructions}
+              onChange={e => setAdditionalInstructions(e.target.value.slice(0, 4000))}
+              rows={3}
+              placeholder="e.g. Accept equivalent notation; require SI units; award method marks even after arithmetic slips."
+              className="mt-2 w-full resize-y rounded-xl border border-white/10 bg-black/25 px-3.5 py-3 text-[13px] leading-relaxed text-white outline-none placeholder:text-white/25 focus:border-mint/60"
+            />
+            <div className="mt-1 text-right text-[10.5px] text-white/30">{additionalInstructions.length} / 4000</div>
+          </div>
 
           <div aria-label="Live backend settings" className="mt-4 rounded-xl border border-white/10 bg-black/10 p-3.5">
             <div className="flex items-center justify-between">

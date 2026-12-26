@@ -14,7 +14,7 @@ export const CRITERIA: Record<string, Criterion> = {
   handwriting: { key: 'handwriting', label: 'Bad Handwriting', color: 'var(--color-sand)' },
   diagrams: { key: 'diagrams', label: 'Flawed / Bad Diagrams', color: 'var(--color-lilac)' },
   unreadable: { key: 'unreadable', label: 'Unreadable / Smudged Data', color: 'var(--color-crimson)' },
-  formatting: { key: 'formatting', label: 'Poor Formatting / Missing Steps', color: 'var(--color-mist)' },
+  formatting: { key: 'formatting', label: 'Messy Framework / Missing Structure', color: 'var(--color-mist)' },
 };
 
 export interface DemoQuestion {

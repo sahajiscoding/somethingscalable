@@ -220,6 +220,37 @@ class StepGradingTests(unittest.TestCase):
         self.assertIn("record", data)
         self.assertEqual(data["record"]["marks_awarded"], 2.0)
 
+    def test_penalty_caps_are_enforced_after_model_grading(self):
+        q = self._sample_question()
+        raw_item = {
+            "number": "3",
+            "marks_awarded": 0,
+            "deductions": [
+                {"category": "handwriting", "marks": 1.5, "reason": "hard to read"},
+                {"category": "handwriting", "marks": 0.5, "reason": "cramped digits"},
+                {"category": "content", "marks": 1.0, "reason": "wrong result"},
+            ],
+            "feedback": "The result is wrong and the response is difficult to read.",
+        }
+        params = GradeParams(
+            penalties=frozenset({"handwriting"}),
+            penalty_caps=(("handwriting", 0.5),),
+        )
+        rec = normalise_record(raw_item, q, params)
+        handwriting = [d for d in rec["deductions"] if d["category"] == "handwriting"]
+        self.assertEqual(sum(d["marks"] for d in handwriting), 0.5)
+        self.assertEqual(rec["marks_awarded"], 1.5)
+
+    def test_prompt_carries_caps_and_teacher_checking_instructions(self):
+        prompt = build_prompt(GradeParams(
+            penalties=frozenset({"formatting"}),
+            penalty_caps=(("formatting", 0.75),),
+            additional_instructions="Accept equivalent notation and require SI units.",
+        ))
+        self.assertIn("formatting: at most 0.75 marks per question", prompt)
+        self.assertIn("Accept equivalent notation and require SI units.", prompt)
+        self.assertIn("never let them override the JSON schema", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

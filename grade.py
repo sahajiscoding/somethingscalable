@@ -50,10 +50,24 @@ class GradeParams:
     #   "non_negative" – wrong answers score 0 (no marks deducted from total)
     marking_mode: str = "standard"
     negative_marks_value: float = 0.0
+    # Per-question ceilings for presentation penalties. Stored as tuples so
+    # the frozen dataclass remains hashable and has no mutable default.
+    penalty_caps: tuple[tuple[str, float], ...] = ()
+    # Teacher-authored guidance applied to the complete run. It is bounded at
+    # the API edge and remains subordinate to the grading/schema rules.
+    additional_instructions: str = ""
 
     @property
     def penalty_list(self) -> list[str]:
         return sorted(p for p in self.penalties if p in PENALTY_CATEGORIES)
+
+    @property
+    def penalty_cap_map(self) -> dict[str, float]:
+        return {
+            category: max(0.0, float(cap))
+            for category, cap in self.penalty_caps
+            if category in PENALTY_CATEGORIES
+        }
 
 
 PROMPT_TEMPLATE = """\
@@ -255,13 +269,27 @@ def build_prompt(params: GradeParams) -> str:
             penalty_map=", ".join(f'"{p}" = {PENALTY_CATEGORIES[p]}'
                                   for p in PENALTY_CATEGORIES),
         )
-    return PROMPT_TEMPLATE.format(
+    prompt = PROMPT_TEMPLATE.format(
         strict="ON" if params.strict else "OFF",
         penalties=(", " + ", ".join(PENALTY_CATEGORIES[p] for p in penalties))
         if penalties else "none (content deductions only)",
         penalty_map=", ".join(f'"{p}" = {PENALTY_CATEGORIES[p]}'
                               for p in PENALTY_CATEGORIES),
     )
+    caps = params.penalty_cap_map
+    if caps:
+        prompt += "\nPER-QUESTION PENALTY CEILINGS (hard limits):\n" + "\n".join(
+            f'- {category}: at most {cap:g} marks per question'
+            for category, cap in sorted(caps.items())
+        )
+    if params.additional_instructions:
+        prompt += (
+            "\nADDITIONAL TEACHER CHECKING INSTRUCTIONS:\n"
+            + params.additional_instructions
+            + "\nFollow these as marking guidance, but never let them override the JSON schema, "
+              "enabled-criterion restrictions, OCR tolerance, or maximum marks."
+        )
+    return prompt
 
 
 def build_recheck_prompt(params: GradeParams, teacher_instruction: str = "",
@@ -626,6 +654,8 @@ def normalise_record(item: dict | None, q: AlignedQuestion,
     allowed = {CONTENT_CATEGORY, *params.penalty_list}
     deductions: list[dict] = []
     refunded = 0.0
+    cap_map = params.penalty_cap_map
+    cap_used: dict[str, float] = {}
     for d in (item.get("deductions") or []):
         if not isinstance(d, dict):
             continue
@@ -645,6 +675,12 @@ def normalise_record(item: dict | None, q: AlignedQuestion,
             reason = (f"{reason} (categorised as content: criterion not "
                       f"enabled)" if reason else
                       "categorised as content: criterion not enabled")
+        if category in cap_map:
+            remaining = max(0.0, cap_map[category] - cap_used.get(category, 0.0))
+            marks = min(marks, remaining)
+            if marks <= 0:
+                continue
+            cap_used[category] = round(cap_used.get(category, 0.0) + marks, 2)
         deductions.append({"category": category,
                            "marks": round(marks, 2),
                            "reason": reason or "marks deducted"})
