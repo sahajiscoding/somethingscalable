@@ -1,0 +1,85 @@
+/* RedMarker design tokens — scoped to .rm-root so the existing
+   WeHelpTeachers UI (dark theme, index.css) is completely untouched. */
+.rm-root {
+  --desk-bg: #f6f6f4;
+  --surface: #fff;
+  --surface-muted: #ecece7;
+  --border-hairline: #d8d8d2;
+  --border-strong: #b8b8b0;
+  --ink-primary: #161616;
+  --ink-secondary: #52524e;
+  --ink-muted: #6f6f6a;
+  --pen-red: #b91c1c;
+  --pen-red-hover: #991b1b;
+  --pen-red-tint: #fef2f2;
+  --pen-blue: #1d4ed8;
+  --pen-green: #15803d;
+  --pen-green-tint: #f0fdf4;
+  --pen-amber: #b45309;
+  --pen-amber-tint: #fffbeb;
+
+  background: var(--desk-bg);
+  color: var(--ink-primary);
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.rm-root .rm-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.rm-root .rm-hand { font-family: "Caveat", cursive; }
+.rm-root .rm-serif { font-family: "Fraunces", Georgia, serif; }
+
+.rm-root .rm-card {
+  background: var(--surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+}
+.rm-root .rm-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-primary);
+  border-radius: 10px;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.rm-root .rm-btn:hover:not(:disabled) { background: var(--surface-muted); }
+.rm-root .rm-btn:disabled { opacity: .45; }
+.rm-root .rm-btn-active {
+  background: var(--pen-red-tint);
+  border-color: var(--pen-red);
+  color: var(--pen-red);
+}
+.rm-root .rm-btn-primary {
+  background: var(--pen-red);
+  border-color: var(--pen-red);
+  color: #fff;
+}
+.rm-root .rm-btn-primary:hover:not(:disabled) { background: var(--pen-red-hover); }
+.rm-root .rm-input, .rm-root .rm-select {
+  background: var(--surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  color: var(--ink-primary);
+}
+.rm-root .rm-input:focus, .rm-root .rm-select:focus {
+  outline: 2px solid var(--pen-red);
+  outline-offset: 1px;
+  border-color: var(--pen-red);
+}
+.rm-root .rm-label { color: var(--ink-secondary); font-size: 12px; font-weight: 600; }
+
+/* Speech-bubble callout tail */
+.rm-root .rm-callout::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border-right: 1.5px solid var(--pen-red);
+  border-bottom: 1.5px solid var(--pen-red);
+  transform: rotate(45deg);
+}
+.rm-root .rm-stamp {
+  border: 3px solid var(--pen-red);
+  color: var(--pen-red);
+  transform: rotate(-8deg);
+}
+.rm-root canvas.rm-gl { touch-action: none; display: block; }

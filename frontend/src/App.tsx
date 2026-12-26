@@ -19,6 +19,7 @@ import Grading from './views/Grading';
 import Home from './views/Home';
 import Notes from './views/Notes';
 import Practice from './views/Practice';
+import RedMarkerView from './redmarker/RedMarkerView';
 import Rubrics from './views/Rubrics';
 
 const NAV: { key: View; label: string; icon: string }[] = [
@@ -61,6 +62,11 @@ const NAV: { key: View; label: string; icon: string }[] = [
     key: 'analytics',
     label: 'Analytics',
     icon: 'M18 20 V10 M12 20 V4 M6 20 v-6',
+  },
+  {
+    key: 'redmarker',
+    label: 'RedMarker',
+    icon: 'M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z',
   },
 ];
 
@@ -313,6 +319,7 @@ export default function App() {
           {view === 'notes' && <Notes notes={notes} onChange={setNotes} model={modelOverride} />}
           {view === 'practice' && <Practice model={modelOverride} />}
           {view === 'analytics' && <Analytics a={analytics} onReset={() => setAnalytics(EMPTY_ANALYTICS)} />}
+          {view === 'redmarker' && <RedMarkerView />}
         </main>
 
         <footer className="mt-8 border-t border-white/10 pt-4 text-center text-xs text-white/45">
