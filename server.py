@@ -23,6 +23,7 @@ Local dev: put keys in ``.env``, then ``python server.py``.
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import tempfile
@@ -257,9 +258,24 @@ def _params(body: dict) -> GradeParams:
         negative_marks_value = float(body.get("negative_marks_value") or 0)
     except (ValueError, TypeError):
         negative_marks_value = 0.0
+    raw_caps = body.get("penalty_caps") or {}
+    penalty_caps: list[tuple[str, float]] = []
+    if isinstance(raw_caps, dict):
+        for category, raw_cap in raw_caps.items():
+            if category not in PENALTY_CATEGORIES:
+                continue
+            try:
+                cap = float(raw_cap)
+            except (ValueError, TypeError):
+                continue
+            if math.isfinite(cap):
+                penalty_caps.append((category, min(100.0, max(0.0, cap))))
+    additional_instructions = str(body.get("additional_instructions") or "").strip()[:4000]
     return GradeParams(strict=strict, penalties=frozenset(penalties),
                        marking_mode=marking_mode,
-                       negative_marks_value=max(0.0, negative_marks_value))
+                       negative_marks_value=max(0.0, negative_marks_value),
+                       penalty_caps=tuple(sorted(penalty_caps)),
+                       additional_instructions=additional_instructions)
 
 
 def _model(body: dict) -> str | None:
@@ -722,6 +738,8 @@ def api_report():
         model=body.get("model") or WHT_ENGINE_DEFAULT_MODEL,
         params=params, documents=docs,
         warnings=body.get("warnings") or [],
+        exam_title=str(body.get("exam_title") or "")[:200],
+        student_name=str(body.get("student_name") or "")[:200],
     )
     return jsonify({"report": report, "markdown": render_markdown(report)})
 

@@ -554,7 +554,13 @@ export interface LiveSummary {
 export interface LiveReport {
   engine: string;
   model: string;
-  mode: { strict: boolean; penalty_criteria: string[] };
+  exam?: { title?: string; student_name?: string };
+  mode: {
+    strict: boolean;
+    penalty_criteria: string[];
+    penalty_caps?: Partial<Record<CriterionKey, number>>;
+    additional_instructions?: string;
+  };
   summary: LiveSummary;
   questions: GradeRecord[];
   pageImages?: string[];
@@ -617,6 +623,10 @@ export interface LiveEvalInput {
   penalties: string[];
   marking_mode?: 'standard' | 'negative' | 'non_negative';
   negative_marks_value?: number;
+  penalty_caps?: Partial<Record<CriterionKey, number>>;
+  additional_instructions?: string;
+  exam_title?: string;
+  student_name?: string;
   model?: string;
   onStage?: (stage: number) => void;
   onPageImages?: (images: string[]) => void;
@@ -760,6 +770,8 @@ export async function runLiveEvaluation(input: LiveEvalInput): Promise<{ report:
             penalties: input.penalties,
             marking_mode: input.marking_mode || 'standard',
             negative_marks_value: input.negative_marks_value || 0,
+            penalty_caps: input.penalty_caps || {},
+            additional_instructions: input.additional_instructions || '',
             model: usedModel,
           }),
         });
@@ -811,6 +823,8 @@ export async function runLiveEvaluation(input: LiveEvalInput): Promise<{ report:
             penalties: input.penalties,
             marking_mode: input.marking_mode || 'standard',
             negative_marks_value: input.negative_marks_value || 0,
+            penalty_caps: input.penalty_caps || {},
+            additional_instructions: input.additional_instructions || '',
             model: usedModel,
           }),
         });
@@ -879,6 +893,10 @@ export async function runLiveEvaluation(input: LiveEvalInput): Promise<{ report:
       penalties: input.penalties,
       marking_mode: input.marking_mode || 'standard',
       negative_marks_value: input.negative_marks_value || 0,
+      penalty_caps: input.penalty_caps || {},
+      additional_instructions: input.additional_instructions || '',
+      exam_title: input.exam_title || '',
+      student_name: input.student_name || '',
       warnings: docWarnings.concat(aligned.warnings || []),
       engine: 'WHT Engine',
       model: usedModel,

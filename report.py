@@ -17,16 +17,23 @@ REPORT_VERSION = 1
 
 def build_report(records: list[dict], summary: dict, *,
                  engine_name: str, model: str, params, documents: dict,
-                 warnings: list[str] | None = None) -> dict:
+                 warnings: list[str] | None = None,
+                 exam_title: str = "", student_name: str = "") -> dict:
     """Assemble the canonical report document."""
     return {
         "report_version": REPORT_VERSION,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "engine": engine_name,
         "model": model,
+        "exam": {
+            "title": (exam_title or "").strip(),
+            "student_name": (student_name or "").strip(),
+        },
         "mode": {
             "strict": bool(params.strict),
             "penalty_criteria": list(params.penalty_list),
+            "penalty_caps": params.penalty_cap_map,
+            "additional_instructions": params.additional_instructions,
         },
         "documents": {
             role: {"file": doc.filename, "kind": doc.kind,
@@ -57,6 +64,11 @@ def render_markdown(report: dict) -> str:
     add("")
     add(f"- **Generated:** {report['generated_at']}")
     add(f"- **Engine:** {report['engine']} (`{report['model']}`)")
+    exam = report.get("exam") or {}
+    if exam.get("title"):
+        add(f"- **Exam:** {exam['title']}")
+    if exam.get("student_name"):
+        add(f"- **Student:** {exam['student_name']}")
     add(f"- **Mode:** {'STRICT' if mode['strict'] else 'Standard'} checking")
     crit = ", ".join(mode["penalty_criteria"]) or "none"
     add(f"- **Penalty criteria:** {crit}")
