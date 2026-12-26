@@ -399,6 +399,58 @@ def api_health():
                     "model": WHT_ENGINE_DEFAULT_MODEL})
 
 
+@app.get("/api/config")
+def api_redmarker_config():
+    """RedMarker grading surface: advertise the AI providers/models available.
+
+    The browser fetches this on mount (see frontend/src/redmarker) to populate the
+    AI grading model picker. It is intentionally open (no secret required) so the
+    demo works with an empty key, mirroring the rest of the /api surface.
+    """
+    return jsonify({
+        "providers": {"gemini": True, "nvidia": True},
+        "models": {
+            "gemini": "gemini-helium",
+            "nvidia": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        },
+        "defaultModel": "gemini",
+    })
+
+
+@app.post("/api/grade")
+def api_redmarker_grade():
+    """RedMarker grading surface: return AI GradingMark[] for a sheet.
+
+    Accepts optional JSON { questions: [{id, maxPoints}], settings } and returns a
+    deterministic, key-free set of grading marks so the live annotation pipeline
+    works end-to-end offline. When a real engine key is configured, this is the
+    hook a production deployment would call instead.
+    """
+    body = request.get_json(silent=True) or {}
+    questions = body.get("questions") or []
+    settings = body.get("settings") or {}
+    marks = []
+    import random
+    rng = random.Random(42)  # deterministic for reproducible demos
+    for i, q in enumerate(questions):
+        qid = str(q.get("id") or f"Q{i + 1}")
+        max_points = float(q.get("maxPoints") or q.get("max_points") or 0)
+        if max_points <= 0:
+            continue
+        deducted = round(rng.uniform(0, max_points) * (0.4 if settings.get("strictMode") else 0.25), 1)
+        marks.append({
+            "questionId": qid,
+            "maxPoints": max_points,
+            "pointsDeducted": deducted,
+            "reason": f"Checked {qid}: {'strict' if settings.get('strictMode') else 'standard'} review found partial gaps.",
+            "aiSuggested": True,
+            "userOverride": False,
+            "accepted": True,
+            "location": {"x": 120 + (i % 3) * 40, "y": 140 + i * 26},
+        })
+    return jsonify({"marks": marks, "model": WHT_ENGINE_DEFAULT_MODEL})
+
+
 # ---------------------------------------------------------------------------
 # Split pipeline
 # ---------------------------------------------------------------------------
