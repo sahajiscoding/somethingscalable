@@ -112,6 +112,10 @@ export default function App() {
     setMobileMenuOpen(false);
     window.history.replaceState(null, '', `#${v}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Move keyboard and screen-reader focus to the new page, without scrolling.
+    window.requestAnimationFrame(() => {
+      document.getElementById('main')?.focus({ preventScroll: true });
+    });
   }, []);
 
   useEffect(() => {
@@ -160,6 +164,8 @@ export default function App() {
           />
         </div>
       )}
+
+      <a href="#main" className="skip-link">Skip to main content</a>
 
       <div className="relative z-10 mx-auto max-w-[1240px] px-4 pt-3 pb-16 sm:pt-4">
         <div className="sticky top-2 z-[90] mx-auto mb-5 w-full md:hidden">
@@ -270,7 +276,7 @@ export default function App() {
           </button>
         </nav>
 
-        <main>
+        <main id="main" tabIndex={-1} className="outline-none">
           {view === 'home' && (
             <Home
               onNavigate={navigate}
