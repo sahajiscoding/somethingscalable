@@ -347,7 +347,9 @@ export default function RedMarkerView() {
               <article key={paper.id} className="rm-card overflow-hidden">
                 <img src={paper.src} alt={`Exam sheet: ${paper.name}`}
                   className="h-44 w-full cursor-pointer object-cover object-top transition hover:opacity-90"
-                  onClick={() => { setSelectedId(paper.id); setMode('sheet'); }} />
+                  role="button" tabIndex={0}
+                  onClick={() => { setSelectedId(paper.id); setMode('sheet'); }}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(paper.id); setMode('sheet'); } }} />
                 <div className="flex items-center gap-2 p-3.5">
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate text-sm font-bold">{paper.name}</h3>

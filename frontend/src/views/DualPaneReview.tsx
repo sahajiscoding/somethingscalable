@@ -610,6 +610,7 @@ export default function DualPaneReview({
                           <button
                             type="button"
                             title={`${pin.questionNo}: ${pin.errorTag} (${pin.latex})`}
+                            aria-label={`Question ${pin.questionNo}: ${pin.errorTag}`}
                             onClick={() => handleCalloutClick(pin)}
                             style={{
                               left: `${rx * 100}%`,
@@ -853,9 +854,17 @@ export default function DualPaneReview({
                                     return (
                                       <div
                                         key={lIdx}
+                                        role="button"
+                                        tabIndex={0}
                                         onClick={() =>
                                           focusCropOnCanvas(ln.crop_id, activeQuestion.page)
                                         }
+                                        onKeyDown={e => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            focusCropOnCanvas(ln.crop_id, activeQuestion.page);
+                                          }
+                                        }}
                                         className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 font-mono text-[13px] transition ${
                                           ln.ok
                                             ? 'border-mint/25 bg-black/35 text-white/90 hover:border-mint/50'
