@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import PatternWaves from './components/PatternWaves.jsx';
+import HomeBackdrop from './components/HomeBackdrop';
 import { checkBackend, DEFAULT_MODEL_ID, type BackendState } from './lib/api';
 import {
   EMPTY_ANALYTICS,
@@ -155,13 +155,7 @@ export default function App() {
     <>
       {view === 'home' && (
         <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
-          <PatternWaves
-            speed={0.4}
-            size={40}
-            strokeWidth={1.2}
-            color="rgba(129, 199, 132, 0.28)"
-            style={{ width: '100%', height: '100%' }}
-          />
+          <HomeBackdrop />
         </div>
       )}
 
@@ -234,7 +228,7 @@ export default function App() {
             </span>
           </button>
           <span aria-hidden="true" className="h-6 w-px flex-none bg-white/10" />
-          <div role="tablist" className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1">
+          <div role="tablist" className="flex min-w-0 flex-1 flex-nowrap items-center justify-center gap-0.5 2xl:gap-1">
             {NAV.map(t => (
               <button
                 key={t.key}
@@ -244,7 +238,7 @@ export default function App() {
                 title={t.label}
                 type="button"
                 onClick={() => navigate(t.key)}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border border-transparent px-3.5 py-2 text-[13.5px] font-semibold whitespace-nowrap transition ${
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-full border border-transparent px-2.5 py-2 2xl:px-3.5 text-[13.5px] font-semibold whitespace-nowrap transition ${
                   view === t.key
                     ? 'bg-white/10 text-white'
                     : 'bg-transparent text-white/45 hover:bg-white/5 hover:text-white'
@@ -263,7 +257,7 @@ export default function App() {
                 >
                   <path d={t.icon} />
                 </svg>
-                <span className="hidden xl:block">{t.label}</span>
+                <span className={`${view === t.key ? 'block' : 'hidden'} 2xl:block`}>{t.label}</span>
               </button>
             ))}
           </div>

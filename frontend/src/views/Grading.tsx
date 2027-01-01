@@ -1660,7 +1660,7 @@ export default function Grading(props: GradingProps) {
           <div aria-label="Live backend settings" className="mt-4 rounded-xl border border-white/10 bg-black/10 p-3.5">
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-bold tracking-[.16em] text-white/45 uppercase">Live AI Engine &amp; Model (WHT Engine AI Gateway)</div>
-              <span className="rounded-full border border-mint/30 bg-mint/10 px-2 py-0.5 text-[10px] font-bold text-mint">
+              <span className="whitespace-nowrap rounded-full border border-mint/30 bg-mint/10 px-2 py-0.5 text-[10px] font-bold text-mint">
                 Fast Direct Mode
               </span>
             </div>

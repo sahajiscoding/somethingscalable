@@ -311,7 +311,7 @@ export default function Generator({ modelOverride, setModelOverride, onSendToGra
             <div className="mb-4 rounded-xl border border-white/10 bg-black/20 p-3.5">
               <div className="flex items-center justify-between">
                 <div className="text-[11px] font-bold tracking-[.14em] text-white/50 uppercase">Generation Model (WHT Engine AI Gateway)</div>
-                <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] font-medium text-white/40">
+                <span className="whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[10px] font-medium text-white/40">
                   WHT Engine Gateway
                 </span>
               </div>
