@@ -408,47 +408,142 @@ def api_redmarker_config():
     demo works with an empty key, mirroring the rest of the /api surface.
     """
     return jsonify({
-        "providers": {"gemini": True, "nvidia": True},
+        "providers": {"gemini": True, "kilo": True},
         "models": {
             "gemini": "gemini-helium",
-            "nvidia": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "kilo": WHT_ENGINE_DEFAULT_MODEL,
         },
         "defaultModel": "gemini",
     })
 
 
-@app.post("/api/grade")
-def api_redmarker_grade():
-    """RedMarker grading surface: return AI GradingMark[] for a sheet.
+_REDMARKER_PROMPT = """\
+GRADING TASK: mark one student's answer sheet (attached as an image).
 
-    Accepts optional JSON { questions: [{id, maxPoints}], settings } and returns a
-    deterministic, key-free set of grading marks so the live annotation pipeline
-    works end-to-end offline. When a real engine key is configured, this is the
-    hook a production deployment would call instead.
-    """
-    body = request.get_json(silent=True) or {}
-    questions = body.get("questions") or []
-    settings = body.get("settings") or {}
-    marks = []
-    import random
-    rng = random.Random(42)  # deterministic for reproducible demos
-    for i, q in enumerate(questions):
-        qid = str(q.get("id") or f"Q{i + 1}")
-        max_points = float(q.get("maxPoints") or q.get("max_points") or 0)
+For each question listed below, read the student's work on the sheet and
+decide how many marks to DEDUCT out of that question's maximum. Be fair:
+reward correct working, deduct only for genuine errors or omissions.
+
+STRICT MODE: {strict}
+QUESTIONS (id and maximum marks): {questions}
+
+Return ONLY a JSON object, no prose, in this shape:
+{{"marks": [{{"questionId": "Q1", "pointsDeducted": 2.5,
+             "reason": "one short sentence quoting the sheet"}}]}}
+Include one entry per question. pointsDeducted must be between 0 and the
+question's maximum and a multiple of 0.5.
+"""
+
+
+def _as_float(value) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _redmarker_questions(raw_questions) -> list[dict]:
+    out = []
+    for i, q in enumerate(raw_questions or []):
+        if not isinstance(q, dict):
+            continue
+        max_points = _as_float(q.get("maxPoints") or q.get("max_points")) or 0.0
         if max_points <= 0:
             continue
-        deducted = round(rng.uniform(0, max_points) * (0.4 if settings.get("strictMode") else 0.25), 1)
+        out.append({"id": str(q.get("id") or f"Q{i + 1}"), "maxPoints": max_points})
+    return out
+
+
+def _redmarker_demo_marks(questions: list[dict], strict: bool) -> list[dict]:
+    import random
+    rng = random.Random(42)  # deterministic for reproducible demos
+    marks = []
+    for i, q in enumerate(questions):
+        deducted = round(rng.uniform(0, q["maxPoints"]) * (0.4 if strict else 0.25), 1)
         marks.append({
-            "questionId": qid,
-            "maxPoints": max_points,
+            "questionId": q["id"],
+            "maxPoints": q["maxPoints"],
             "pointsDeducted": deducted,
-            "reason": f"Checked {qid}: {'strict' if settings.get('strictMode') else 'standard'} review found partial gaps.",
+            "reason": f"Checked {q['id']}: {'strict' if strict else 'standard'} review found partial gaps.",
             "aiSuggested": True,
             "userOverride": False,
             "accepted": True,
             "location": {"x": 120 + (i % 3) * 40, "y": 140 + i * 26},
         })
-    return jsonify({"marks": marks, "model": WHT_ENGINE_DEFAULT_MODEL})
+    return marks
+
+
+def _redmarker_ai_marks(questions: list[dict], strict: bool, sheet_image: str) -> list[dict]:
+    """Ask the gateway to mark the attached sheet. Raises on any failure."""
+    from grade import _page_image_to_doc
+    doc = _page_image_to_doc(sheet_image, "sheet")
+    if doc is None:
+        raise EngineError("The sheet image could not be read (expected a PNG/JPEG data URL).")
+    engine = make_engine(model=WHT_ENGINE_DEFAULT_MODEL)
+    instruction = _REDMARKER_PROMPT.format(
+        strict="on" if strict else "off",
+        questions=", ".join(f"{q['id']} (max {q['maxPoints']:g})" for q in questions),
+    )
+    raw = engine.generate_json("grade", document=doc, instruction=instruction,
+                               temperature=0.1, max_tokens=1200)
+    items = raw.get("marks") if isinstance(raw, dict) else raw
+    if not isinstance(items, list):
+        raise EngineError("The model returned no marks list.")
+    by_id = {str(it.get("questionId", "")).strip(): it for it in items if isinstance(it, dict)}
+    marks = []
+    for i, q in enumerate(questions):
+        item = by_id.get(q["id"], {})
+        deducted = _as_float(item.get("pointsDeducted")) or 0.0
+        deducted = min(max(round(deducted * 2) / 2, 0.0), q["maxPoints"])
+        marks.append({
+            "questionId": q["id"],
+            "maxPoints": q["maxPoints"],
+            "pointsDeducted": deducted,
+            "reason": str(item.get("reason") or "No explanation returned for this question.")[:400],
+            "aiSuggested": True,
+            "userOverride": False,
+            "accepted": True,
+            "location": {"x": 120 + (i % 3) * 40, "y": 140 + i * 26},
+        })
+    return marks
+
+
+@app.post("/api/grade")
+def api_redmarker_grade():
+    """RedMarker grading: return GradingMark[] for a sheet.
+
+    Body: { questions: [{id, maxPoints}], settings: {strictMode}, image: data-URL }.
+    With a configured Kilo key and a sheet image, the gateway marks the sheet.
+    Otherwise (or if the model call fails) deterministic demo marks are
+    returned with ``source: "demo"`` and a ``warning`` so the UI never presents
+    demo numbers as AI marks.
+    """
+    body = request.get_json(silent=True) or {}
+    questions = _redmarker_questions(body.get("questions"))
+    settings = body.get("settings") if isinstance(body.get("settings"), dict) else {}
+    strict = bool(settings.get("strictMode"))
+    image = str(body.get("image") or "").strip()
+
+    if not questions:
+        return jsonify({"marks": [], "source": "demo", "model": None,
+                        "warning": "No questions with maximum marks were provided."})
+
+    warning = None
+    if image and get_wht_engine_key():
+        try:
+            marks = _redmarker_ai_marks(questions, strict, image)
+            return jsonify({"marks": marks, "source": "ai", "model": WHT_ENGINE_DEFAULT_MODEL})
+        except Exception as exc:  # noqa: BLE001 - reported to the UI, not raised
+            print(f"[redmarker] AI grading failed: {type(exc).__name__}: {str(exc)[:200]}", flush=True)
+            warning = "AI grading failed, so demo marks are shown instead. Check the gateway key and retry."
+    elif not get_wht_engine_key():
+        warning = "No Kilo API key is configured on the server, so demo marks are shown."
+    else:
+        warning = "No sheet image was sent, so demo marks are shown."
+
+    return jsonify({"marks": _redmarker_demo_marks(questions, strict), "source": "demo",
+                    "model": None, "warning": warning})
 
 
 # ---------------------------------------------------------------------------

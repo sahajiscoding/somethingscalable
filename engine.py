@@ -251,13 +251,11 @@ class WhtEngine:
     name = "WHT Engine"
 
     def __init__(self, api_key: str | None = None, model: str | None = None):
+        # The key is checked lazily in ``_chat``: deterministic steps (parsing
+        # digital text, aligning, fast-path grading, reports) must keep working
+        # without a key, and only real model calls need one.
         keys = get_wht_engine_keys(api_key)
-        if not keys:
-            raise EngineError(
-                "No WHT Engine API key found. Set KILO_API_KEY (or "
-                "WHT_ENGINE_API_KEY) in Vercel Environment Variables."
-            )
-        self.key = keys[0]
+        self.key = keys[0] if keys else ""
         self._keys = keys
         self.model = model or WHT_ENGINE_DEFAULT_MODEL
         self.last_model: str | None = None
@@ -479,6 +477,11 @@ class WhtEngine:
         before giving up, so a half-renamed deployment still works.
         """
         import time
+        if not getattr(self, "_keys", None):
+            raise EngineError(
+                "No WHT Engine API key found. Set KILO_API_KEY (or "
+                "WHT_ENGINE_API_KEY) in Vercel Environment Variables."
+            )
         try:
             import requests
         except ImportError as exc:

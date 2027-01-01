@@ -2,10 +2,10 @@
 import type { ConfigResponse, GradingMark, RedMarkerSettings } from './types';
 
 export const FALLBACK_CONFIG: ConfigResponse = {
-  providers: { gemini: true, nvidia: true },
+  providers: { gemini: true, kilo: true },
   models: {
     gemini: 'gemini-helium',
-    nvidia: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    kilo: 'nvidia/nemotron-3.5-super-vl:free',
   },
   defaultModel: 'gemini',
 };
@@ -17,8 +17,12 @@ export async function fetchRedMarkerConfig(): Promise<ConfigResponse> {
     if (!res.ok) return FALLBACK_CONFIG;
     const data = (await res.json().catch(() => null)) as ConfigResponse | null;
     if (!data || typeof data !== 'object') return FALLBACK_CONFIG;
+    // The backend list is authoritative: never re-add a provider it dropped.
+    const providers = data.providers && Object.keys(data.providers).length
+      ? data.providers
+      : FALLBACK_CONFIG.providers;
     return {
-      providers: { ...FALLBACK_CONFIG.providers, ...(data.providers || {}) },
+      providers,
       models: { ...FALLBACK_CONFIG.models, ...(data.models || {}) },
       defaultModel: data.defaultModel || 'gemini',
     };
@@ -60,34 +64,63 @@ export function localGradingMarks(
     });
 }
 
-/** Ask the backend for AI grading marks; fall back locally on any failure. */
+export interface GradingResult {
+  marks: GradingMark[];
+  /** 'ai' when the gateway marked the sheet; 'demo' for placeholder marks. */
+  source: 'ai' | 'demo';
+  warning?: string;
+}
+
+function normaliseMarks(raw: unknown): GradingMark[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((m: Partial<GradingMark>) => ({
+    questionId: String(m.questionId),
+    maxPoints: Number(m.maxPoints) || 0,
+    pointsDeducted: Number(m.pointsDeducted) || 0,
+    reason: String(m.reason || ''),
+    aiSuggested: m.aiSuggested !== false,
+    userOverride: !!m.userOverride,
+    accepted: m.accepted !== false,
+    location: m.location && Number.isFinite(m.location.x) && Number.isFinite(m.location.y)
+      ? { x: Number(m.location.x), y: Number(m.location.y) }
+      : undefined,
+  }));
+}
+
+/**
+ * Ask the RedMarker backend to mark the sheet. The sheet image is sent so the
+ * AI can read it. The result says whether the marks came from AI or are demo
+ * placeholders, so the UI never presents demo numbers as AI marks.
+ */
 export async function fetchGradingMarks(
   questions: GradeRequestQuestion[],
   settings: RedMarkerSettings,
   provider: string,
-): Promise<GradingMark[]> {
+  sheetImage?: string,
+): Promise<GradingResult> {
+  const demo = (warning: string): GradingResult => ({
+    marks: localGradingMarks(questions, settings),
+    source: 'demo',
+    warning,
+  });
   try {
     const res = await fetch('/api/grade', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ questions, settings, provider, model: provider }),
+      body: JSON.stringify({ questions, settings, provider, model: provider, image: sheetImage || '' }),
     });
-    if (!res.ok) return localGradingMarks(questions, settings);
-    const data = (await res.json().catch(() => null)) as { marks?: GradingMark[] } | null;
-    if (!data || !Array.isArray(data.marks)) return localGradingMarks(questions, settings);
-    return data.marks.map(m => ({
-      questionId: String(m.questionId),
-      maxPoints: Number(m.maxPoints) || 0,
-      pointsDeducted: Number(m.pointsDeducted) || 0,
-      reason: String(m.reason || ''),
-      aiSuggested: m.aiSuggested !== false,
-      userOverride: !!m.userOverride,
-      accepted: m.accepted !== false,
-      location: m.location && Number.isFinite(m.location.x) && Number.isFinite(m.location.y)
-        ? { x: Number(m.location.x), y: Number(m.location.y) }
-        : undefined,
-    }));
+    const data = (await res.json().catch(() => null)) as
+      | { marks?: GradingMark[]; source?: string; warning?: string | null; error?: string }
+      | null;
+    if (!res.ok || !data || !Array.isArray(data.marks)) {
+      return demo(data?.error || `Grading service returned HTTP ${res.status}.`);
+    }
+    return {
+      marks: normaliseMarks(data.marks),
+      source: data.source === 'ai' ? 'ai' : 'demo',
+      warning: data.warning || undefined,
+    };
   } catch {
-    return localGradingMarks(questions, settings);
+    return demo('Could not reach the grading service, so demo marks are shown.');
   }
 }

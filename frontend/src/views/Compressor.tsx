@@ -185,10 +185,10 @@ export default function Compressor({ onNavigate, onSendToGrader }: CompressorPro
 
           {/* Preset Buttons */}
           <div className="rounded-2xl border border-white/10 bg-black/40 p-5 backdrop-blur">
-            <label className="mb-3 block text-xs font-bold tracking-wider text-white/60 uppercase">
+            <span id="compression-preset-label" className="mb-3 block text-xs font-bold tracking-wider text-white/60 uppercase">
               Compression Preset
-            </label>
-            <div className="grid grid-cols-2 gap-2">
+            </span>
+            <div role="group" aria-labelledby="compression-preset-label" className="grid grid-cols-2 gap-2">
               {[
                 { id: 'exam', label: '⚡ Exam Grading', desc: 'Target <3.5 MB, high OCR clarity' },
                 { id: 'high', label: '💎 High Quality', desc: 'Max visual fidelity, 88% quality' },

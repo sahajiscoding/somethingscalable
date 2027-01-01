@@ -227,12 +227,21 @@ export default function RedMarkerView() {
   const selected = papers.find(p => p.id === selectedId) || papers[0] || null;
 
   const runGrading = async () => {
+    if (!selected) {
+      setNotice('Load an exam sheet first, then run AI grading.');
+      return;
+    }
     setGradingBusy(true);
     setNotice(null);
     try {
-      const marks = await fetchGradingMarks(QUESTIONS, settings, provider);
-      commit('AI grading marks', { ...snapshot, gradingMarks: marks });
-      setNotice(`AI grading (${config.models[provider] || provider}) suggested ${marks.length} marks — accept or override each one in the margin panel.`);
+      const result = await fetchGradingMarks(QUESTIONS, settings, provider, selected.src);
+      commit('AI grading marks', { ...snapshot, gradingMarks: result.marks });
+      const count = result.marks.length;
+      if (result.source === 'ai') {
+        setNotice(`AI grading (${config.models[provider] || provider}) suggested ${count} marks — accept or override each one in the margin panel.`);
+      } else {
+        setNotice(`Demo marks (not AI) for ${count} questions. ${result.warning ?? ''}`.trim());
+      }
     } finally {
       setGradingBusy(false);
     }
@@ -338,7 +347,9 @@ export default function RedMarkerView() {
               <article key={paper.id} className="rm-card overflow-hidden">
                 <img src={paper.src} alt={`Exam sheet: ${paper.name}`}
                   className="h-44 w-full cursor-pointer object-cover object-top transition hover:opacity-90"
-                  onClick={() => { setSelectedId(paper.id); setMode('sheet'); }} />
+                  role="button" tabIndex={0}
+                  onClick={() => { setSelectedId(paper.id); setMode('sheet'); }}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(paper.id); setMode('sheet'); } }} />
                 <div className="flex items-center gap-2 p-3.5">
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate text-sm font-bold">{paper.name}</h3>
