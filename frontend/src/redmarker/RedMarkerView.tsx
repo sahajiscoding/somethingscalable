@@ -227,12 +227,21 @@ export default function RedMarkerView() {
   const selected = papers.find(p => p.id === selectedId) || papers[0] || null;
 
   const runGrading = async () => {
+    if (!selected) {
+      setNotice('Load an exam sheet first, then run AI grading.');
+      return;
+    }
     setGradingBusy(true);
     setNotice(null);
     try {
-      const marks = await fetchGradingMarks(QUESTIONS, settings, provider);
-      commit('AI grading marks', { ...snapshot, gradingMarks: marks });
-      setNotice(`AI grading (${config.models[provider] || provider}) suggested ${marks.length} marks — accept or override each one in the margin panel.`);
+      const result = await fetchGradingMarks(QUESTIONS, settings, provider, selected.src);
+      commit('AI grading marks', { ...snapshot, gradingMarks: result.marks });
+      const count = result.marks.length;
+      if (result.source === 'ai') {
+        setNotice(`AI grading (${config.models[provider] || provider}) suggested ${count} marks — accept or override each one in the margin panel.`);
+      } else {
+        setNotice(`Demo marks (not AI) for ${count} questions. ${result.warning ?? ''}`.trim());
+      }
     } finally {
       setGradingBusy(false);
     }
