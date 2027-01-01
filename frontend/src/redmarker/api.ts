@@ -2,10 +2,10 @@
 import type { ConfigResponse, GradingMark, RedMarkerSettings } from './types';
 
 export const FALLBACK_CONFIG: ConfigResponse = {
-  providers: { gemini: true, nvidia: true },
+  providers: { gemini: true, kilo: true },
   models: {
     gemini: 'gemini-helium',
-    nvidia: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    kilo: 'nvidia/nemotron-3.5-super-vl:free',
   },
   defaultModel: 'gemini',
 };
@@ -17,8 +17,12 @@ export async function fetchRedMarkerConfig(): Promise<ConfigResponse> {
     if (!res.ok) return FALLBACK_CONFIG;
     const data = (await res.json().catch(() => null)) as ConfigResponse | null;
     if (!data || typeof data !== 'object') return FALLBACK_CONFIG;
+    // The backend list is authoritative: never re-add a provider it dropped.
+    const providers = data.providers && Object.keys(data.providers).length
+      ? data.providers
+      : FALLBACK_CONFIG.providers;
     return {
-      providers: { ...FALLBACK_CONFIG.providers, ...(data.providers || {}) },
+      providers,
       models: { ...FALLBACK_CONFIG.models, ...(data.models || {}) },
       defaultModel: data.defaultModel || 'gemini',
     };

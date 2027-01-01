@@ -408,10 +408,10 @@ def api_redmarker_config():
     demo works with an empty key, mirroring the rest of the /api surface.
     """
     return jsonify({
-        "providers": {"gemini": True, "nvidia": True},
+        "providers": {"gemini": True, "kilo": True},
         "models": {
             "gemini": "gemini-helium",
-            "nvidia": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "kilo": WHT_ENGINE_DEFAULT_MODEL,
         },
         "defaultModel": "gemini",
     })
